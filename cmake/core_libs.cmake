@@ -48,6 +48,10 @@ if(PEER_AMPERE)
   list(APPEND BASALT_PEER_ARCH_FLAGS "--generate-code=arch=compute_86,code=sm_86")
   list(APPEND BASALT_PEER_ARCH_FLAGS "--generate-code=arch=compute_80,code=sm_80")
 endif()
+if(PEER_THOR)
+  add_compile_definitions(BASALT_PEER_THOR=1)
+  list(APPEND BASALT_PEER_ARCH_FLAGS "--generate-code=arch=compute_110,code=sm_110")
+endif()
 if(BASALT_PEER_ARCH_FLAGS)
   set_source_files_properties(
     src/core/device.cu
@@ -83,6 +87,7 @@ if(BASALT_PEER_ARCH_FLAGS)
     src/prefill/mmq/instances/mmq_q5_k.cu
     src/prefill/mmq/instances/mmq_q6_k.cu
     src/prefill/mmq/instances/mmq_nvfp4.cu   # NVFP4 experts on the peer (integer per-16-scale dot, no FP4 tensor cores)
+    src/kernels/cuda/moe_tile_peer.cu
     src/kernels/cuda/iq_kernels.cu
     src/kernels/cuda/expert_plan.cu
     src/models/mistral5/kernels/peer.cu   # a decode window's exchange with a second card, whose chain runs these
@@ -121,6 +126,7 @@ add_library(kernels STATIC src/kernels/cuda/quantize_act.cu
                         src/kernels/cuda/gdn_commit.cu
                         src/kernels/cuda/gdn_prompt.cu
                         src/kernels/cuda/dense_ops.cu
+                        src/kernels/cuda/moe_tile_peer.cu
                         src/kernels/cuda/moe_ffn.cu
                         src/kernels/cuda/gqa_attn.cu
                         src/kernels/cuda/nvfp4_planes.cu
