@@ -82,7 +82,7 @@ set_target_properties(model_qwen4exp_peer_tiles PROPERTIES CUDA_ARCHITECTURES ${
 target_include_directories(model_qwen4exp_peer_tiles PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(model_qwen4exp_peer_tiles PUBLIC kernels kernels_cpu)
 # the 2048-wide hyper-connection read as NInfer's FP8 mix chain (FP8 block-scaled mma: the a-variant)
-if(BASALT_CUDA_CC LESS 1200)
+if(BASALT_CUDA_CC LESS 120)
   # sm_110 main: the FP8 mix chain is Blackwell-only (block-scaled MMA + TMA); the stub
   # never registers, so dispatch falls back to the hc8 / BF16 paths.
   add_library(model_qwen4exp_hc_fp8_mix STATIC src/models/qwen4exp/kernels/hc_fp8_mix_stub.cu)
