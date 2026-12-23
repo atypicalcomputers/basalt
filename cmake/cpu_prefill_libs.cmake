@@ -195,12 +195,7 @@ target_link_libraries(model_qwen4exp_moe_fused PUBLIC mmq ${_gpu_runtime_target}
 target_link_libraries(model_qwen4exp_prefill PUBLIC model_qwen4exp_moe_fused)
 endif()
 # a prompt chunk's products against FP8 E4M3 weights on the FP8 tensor cores (W8A8)
-if(BASALT_CUDA_CC LESS 120)
-  # sm_110 main: block-scaled MMA is Blackwell-only; host-side FP8 fallback.
-  add_library(prefill_fp8 STATIC src/prefill/fp8_gemm_stub.cu)
-else()
-  add_library(prefill_fp8 STATIC src/prefill/fp8_gemm.cu)
-endif()
+add_library(prefill_fp8 STATIC src/prefill/fp8_gemm.cu)  # sm_110 uses the plain k16 MMA (see fp8_gemm.cu)
 set_target_properties(prefill_fp8 PROPERTIES CUDA_ARCHITECTURES ${BASALT_CUDA_ARCH_A})   # the block-scaled mma
 target_include_directories(prefill_fp8 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(prefill_fp8 PUBLIC core ${_gpu_runtime_target})
@@ -223,12 +218,7 @@ if(BUILD_TESTING)
 endif()
 # NInfer's row-scaled E4M3 W8A8 GEMM (the block-scaled FP8 mma needs the a-variant of the architecture); its device
 # templates are include/basalt/kernels/fp8_tma/*.cuh
-if(BASALT_CUDA_CC LESS 120)
-  # sm_110 main: block-scaled MMA + TMA are Blackwell-only; host-side FP8 fallback.
-  add_library(fp8_tma STATIC src/kernels/cuda/fp8_gemm_stub.cu)
-else()
-  add_library(fp8_tma STATIC src/kernels/cuda/fp8_gemm.cu)
-endif()
+add_library(fp8_tma STATIC src/kernels/cuda/fp8_gemm.cu)  # sm_110 uses the plain k16 MMA (see common.cuh)
 set_target_properties(fp8_tma PROPERTIES CUDA_ARCHITECTURES ${BASALT_CUDA_ARCH_A})
 target_include_directories(fp8_tma PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(fp8_tma PUBLIC ${_gpu_runtime_target})
