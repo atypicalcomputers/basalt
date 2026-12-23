@@ -237,16 +237,20 @@ add_library(window_gemm STATIC src/kernels/cuda/window_gemm.cu src/kernels/cuda/
 set_target_properties(window_gemm PROPERTIES CUDA_ARCHITECTURES ${BASALT_CUDA_ARCH_A})
 target_include_directories(window_gemm PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(window_gemm PUBLIC core ${_gpu_runtime_target})
+add_library(fp4_dense STATIC src/prefill/fp4_dense.cu)   # sm_110 uses the dequant-to-BF16 kernel
+set_target_properties(fp4_dense PROPERTIES CUDA_ARCHITECTURES ${BASALT_CUDA_ARCH_A})
+target_include_directories(fp4_dense PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(fp4_dense PUBLIC ${_gpu_runtime_target})
 if(BASALT_CUDA_CC LESS 120)
-  # sm_110 main: NVFP4 block-scaled MMA / TMA are Blackwell-only; size/plan functions for
-  # real, compute entry points fatal. Q4_K / IQ packs never call them.
-  add_library(prefill_fp4 STATIC src/prefill/fp4_stub.cu)
+  # sm_110 main: NVFP4 block-scaled MMA / TMA MoE paths are Blackwell-only; size/plan
+  # functions for real, compute entry points fatal. Q4_K / IQ packs never call them.
+  add_library(prefill_fp4 STATIC src/prefill/moe_fp4_stub.cu)
 else()
-  add_library(prefill_fp4 STATIC src/prefill/moe_fp4.cu src/prefill/fp4_dense.cu)
+  add_library(prefill_fp4 STATIC src/prefill/moe_fp4.cu)
 endif()
 set_target_properties(prefill_fp4 PROPERTIES CUDA_ARCHITECTURES ${BASALT_CUDA_ARCH_A})
 target_include_directories(prefill_fp4 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(prefill_fp4 PUBLIC mmq ${_gpu_runtime_target})
+target_link_libraries(prefill_fp4 PUBLIC fp4_dense mmq ${_gpu_runtime_target})
 if(BASALT_CUDA_CC LESS 120)
   # sm_110 main: MXFP8 block-scaled MMA / TMA are Blackwell-only (see fp4_stub.cu).
   add_library(prefill_mxfp8 STATIC src/prefill/mxfp8_stub.cu)
