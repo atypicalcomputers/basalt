@@ -533,7 +533,6 @@ __global__ void __launch_bounds__(128) gemm_kernel(const GemmArgs a) {
             const int r = tid;
             const bool live = r < nlive;
             const int64_t abs_row = first_row + r;
-            const int k0 = kt * kKTile + ht * 64;
 #pragma unroll
             for (int u = 0; u < terms; ++u) {
                 uint8_t* dc = a_codes[u][r];
@@ -544,11 +543,19 @@ __global__ void __launch_bounds__(128) gemm_kernel(const GemmArgs a) {
                     continue;
                 }
                 if (gather) {
+                    // Token planes: codes [T][terms * w_cols / 2], then scales [T][terms * w_cols / 16].
+                    // With TWO the k-tiles interleave the terms: per k-tile 64 code bytes (term 1) then
+                    // 64 code bytes (term 2), and 8 scale bytes (term 1) then 8 (term 2). This stage
+                    // takes 32 code bytes and 4 scale bytes of one term's two halves.
                     const int tok = a.ids[abs_row];
-                    const uint4* src = reinterpret_cast<const uint4*>(a.a4 + (int64_t) tok * (a.w_cols / 2) + k0 / 2);
+                    const int64_t code_off = (int64_t) tok * (int64_t) terms * (a.w_cols / 2) +
+                                             (int64_t) kt * terms * 64 + (int64_t) u * 64 + ht * 32;
+                    const uint4* src = reinterpret_cast<const uint4*>(a.a4 + code_off);
                     *(uint4*) dc = src[0];
                     *(uint4*)(dc + 16) = src[1];
-                    *(uint32_t*) ds = *(const uint32_t*)(a.a4s + (int64_t) tok * (a.w_cols / 16) + k0 / 16);
+                    const int64_t sc_off = (int64_t) tok * (int64_t) terms * (a.w_cols / 16) +
+                                           (int64_t) kt * terms * 8 + (int64_t) u * 8 + ht * 4;
+                    *(uint32_t*) ds = *(const uint32_t*)(a.a4s + sc_off);
                 } else {
                     const int64_t pos = (int64_t) a.tile_off[j] * kTileTokens + (abs_row - a.bounds[j]);
                     const int64_t tile = pos / kTileTokens;
