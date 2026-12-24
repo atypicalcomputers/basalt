@@ -728,7 +728,7 @@ size_t scale_count(int64_t rows, int experts) {
 size_t token_bytes(int64_t tokens, int64_t cols) { return (size_t) tokens * (size_t)(cols / 2 + cols / 16); }
 
 void plan(const int32_t* bounds, int n, int32_t* tile_off, void* stream) {
-    (void) stream;
+    if (stream) cudaStreamSynchronize((cudaStream_t) stream);  // bounds were written on the callers stream
     std::vector<int32_t> b((size_t) n + 1);
     d2h(b.data(), bounds, b.size() * sizeof(int32_t));
     std::vector<int32_t> out((size_t) n + 1, 0);
@@ -736,14 +736,14 @@ void plan(const int32_t* bounds, int n, int32_t* tile_off, void* stream) {
     h2d(tile_off, out.data(), out.size() * sizeof(int32_t));
 }
 void rebase(const int32_t* bounds, int n, int32_t* out, void* stream) {
-    (void) stream;
+    if (stream) cudaStreamSynchronize((cudaStream_t) stream);  // bounds were written on the callers stream
     std::vector<int32_t> b((size_t) n + 1);
     d2h(b.data(), bounds, b.size() * sizeof(int32_t));
     for (int i = 0; i <= n; ++i) b[i] -= b[0];
     h2d(out, b.data(), b.size() * sizeof(int32_t));
 }
 void plan_blocks(const int32_t* bounds, int n, int32_t* tile_off, int32_t* blk_off, void* stream, int32_t* blk_gate) {
-    (void) stream;
+    if (stream) cudaStreamSynchronize((cudaStream_t) stream);  // bounds were written on the callers stream
     if (n <= 0 || n > 1024) {
         basalt::log::error("basalt", "prefill fp4: %d experts to plan", n);
         core::end_engine(1);
