@@ -106,3 +106,23 @@ refused. Thor VRAM is unified RAM, so `expert-cache` and `resident-budget`
 both eat host RAM: resident-budget ≥ 20 hits the 1,024 MiB RAM hard floor
 during prefill. Measured: decode 89 tok/s, pp16384 1,565 t/s, 350k-token
 prompt in 156.4 s.
+
+## sm_110 prefill and the stall watchdog (2026-12-24)
+
+Dense-model prefill on the Thor iGPU runs at ~31-33 tok/s (Qwen3.8-27B
+QUASAR NVFP4: pp2048 31 t/s, pp16384 33 t/s). That is slow enough that a
+prompt over ~2000 tokens takes longer than the serve watchdog's default
+`--stall-seconds 60` (`flag_defaults.hpp`), which ends the engine mid-prompt.
+`basalt-bench` then reports "the engine exited during the request", and
+older builds surfaced a misattributed `prefill fp4: batch gate/up: an
+illegal memory access` from the same watchdog-killed state. It is not a
+kernel bug: all depths pass with `--stall-seconds 0` (or raise the limit
+for serving). Decode is unaffected.
+
+The candidate build must include `qwen4exp` in `BASALT_MODELS` — the
+qwen35/qwen35moe prefill (`fp4_fused`, `src/models/qwen4exp/prefill/
+expert_fp4.cpp`) lives in `model_qwen4exp`. Without it the configure
+succeeds but `build.ninja` contains no `expert_fp4` objects and ninja
+relinks from stale objects silently. Verify before trusting a binary:
+
+    grep -c expert_fp4 build-thor110-cand/build.ninja   # must be > 0
